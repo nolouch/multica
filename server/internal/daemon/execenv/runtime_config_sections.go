@@ -424,6 +424,18 @@ func writeWorkflowAssignment(b *strings.Builder, ctx TaskContextForEnv) {
 	fmt.Fprintf(b, "9. If blocked, run `multica issue status %s blocked` unless your Agent Identity forbids issue status changes. Post a comment explaining the blocker unless your Agent Identity forbids issue comments.\n\n", ctx.IssueID)
 }
 
+// writeWorkflowInteraction emits the issue-scoped console workflow. The user
+// is watching assistant output directly, so unlike assignment/comment runs it
+// must not manufacture an issue comment or status transition as a delivery
+// mechanism. Explicit instructions in the current turn can still request one.
+func writeWorkflowInteraction(b *strings.Builder, ctx TaskContextForEnv) {
+	b.WriteString("**This is an interactive turn in an ongoing issue session.** Continue from the current conversation and repository state.\n\n")
+	fmt.Fprintf(b, "- The active issue is `%s`; inspect it with `multica issue get %s --output json` when the current instruction needs issue details.\n", ctx.IssueID, ctx.IssueID)
+	b.WriteString("- Complete only the user's current instruction. Do not automatically repeat the assignment workflow, change issue status, or post an issue comment.\n")
+	b.WriteString("- If the user explicitly asks you to update the issue, post a comment, or change status, perform that requested action through the `multica` CLI.\n")
+	b.WriteString("- Put the answer for this turn in your final assistant output; it is delivered directly to the interactive console.\n\n")
+}
+
 // writeSubIssueCreation emits the Sub-issue Creation section (compressed
 // to two short paragraphs).
 func writeSubIssueCreation(b *strings.Builder) {
@@ -498,6 +510,8 @@ func writeOutput(b *strings.Builder, kind taskKind, ctx TaskContextForEnv) {
 		b.WriteString("- On CLI failure, exit with the CLI error as the only output. The platform translates that into a `quick_create_failed` inbox item carrying the original prompt for the user.\n")
 	case kindChat:
 		b.WriteString("This is a chat session. Your reply is delivered directly to the chat window the user is reading.\n")
+	case kindInteraction:
+		b.WriteString("This is an issue-scoped interactive session. Your final assistant output is delivered directly to the console the user is reading. Do not post an issue comment or change issue status unless the current user instruction explicitly asks you to.\n")
 	default:
 		if ctx.IsSquadLeader {
 			b.WriteString("⚠️ **Final results MUST be delivered via `multica issue comment add`** — unless your outcome is `no_action`. When you evaluate a trigger and decide no action is needed, calling `multica squad activity <issue-id> no_action --reason \"...\"` alone is sufficient; you MUST exit without posting any comment. DO NOT post a comment that announces no_action, acknowledges another agent, or says you are exiting silently — such comments are noise. For all other outcomes (`action`, `failed`), a comment is still mandatory.\n\n")
@@ -516,18 +530,18 @@ func writeOutput(b *strings.Builder, kind taskKind, ctx TaskContextForEnv) {
 // The Section × Kind matrix encoded below (skip = elide section, keep
 // = always emit, △ = data-driven inside the helper):
 //
-//	Section               | comment | assign | autopilot | quick_create | chat
-//	----------------------+---------+--------+-----------+--------------+------
-//	Available Commands    |   full  |  full  |   full    |   minimal    | full
-//	Comment Formatting    |    ✓    |   ✓    |     —     |      —       |  —
-//	Repositories          |    △    |   △    |     △     |      —       |  △
-//	Project Context       |    △    |   △    |     —     |      —       |  —
-//	Issue Metadata        |    ✓    |   ✓    |     —     |      —       |  —
-//	Instruction Precedence|    —    |   ✓    |     —     |      —       |  —
-//	Sub-issue Creation    |    ✓    |   ✓    |     —     |      —       |  —
-//	Skills                |    ✓    |   ✓    |     ✓    |      —       |  ✓
-//	Mentions              |    ✓    |   ✓    |     —     |      —       |  —
-//	Attachments           |    ✓    |   ✓    |     —     |      —       |  —
+//	Section               | comment | assign | interaction | autopilot | quick_create | chat
+//	----------------------+---------+--------+-------------+-----------+--------------+------
+//	Available Commands    |   full  |  full  |    full     |   full    |   minimal    | full
+//	Comment Formatting    |    ✓    |   ✓    |      ✓      |     —     |      —       |  —
+//	Repositories          |    △    |   △    |      △      |     △     |      —       |  △
+//	Project Context       |    △    |   △    |      △      |     —     |      —       |  —
+//	Issue Metadata        |    ✓    |   ✓    |      ✓      |     —     |      —       |  —
+//	Instruction Precedence|    —    |   ✓    |      —      |     —     |      —       |  —
+//	Sub-issue Creation    |    ✓    |   ✓    |      ✓      |     —     |      —       |  —
+//	Skills                |    ✓    |   ✓    |      ✓      |     ✓     |      —       |  ✓
+//	Mentions              |    ✓    |   ✓    |      ✓      |     —     |      —       |  —
+//	Attachments           |    ✓    |   ✓    |      ✓      |     —     |      —       |  —
 //
 // Always-on rows — Header, Background Task Safety, Agent Identity,
 // Requesting User, Task Initiator, Workspace Context, Connected Apps,
@@ -553,7 +567,7 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 		writeAvailableCommands(&b)
 	}
 
-	if kind == kindCommentTriggered || kind == kindAssignmentTriggered {
+	if kind == kindCommentTriggered || kind == kindAssignmentTriggered || kind == kindInteraction {
 		writeCommentFormatting(&b)
 	}
 
@@ -578,6 +592,8 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 		writeWorkflowQuickCreate(&b)
 	case kindAutopilotRunOnly:
 		writeWorkflowAutopilot(&b, ctx)
+	case kindInteraction:
+		writeWorkflowInteraction(&b, ctx)
 	case kindCommentTriggered:
 		writeWorkflowComment(&b, provider, ctx)
 	case kindAssignmentTriggered:
@@ -592,7 +608,7 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 		writeSkills(&b, provider, ctx)
 	}
 
-	if kind == kindCommentTriggered || kind == kindAssignmentTriggered {
+	if kind == kindCommentTriggered || kind == kindAssignmentTriggered || kind == kindInteraction {
 		writeMentions(&b)
 		writeAttachments(&b)
 	}

@@ -18,6 +18,9 @@ func BuildPrompt(task Task, provider string) string {
 	if task.ChatSessionID != "" {
 		return buildChatPrompt(task)
 	}
+	if task.InteractionPrompt != "" {
+		return buildIssueInteractionPrompt(task)
+	}
 	if task.TriggerCommentID != "" {
 		return buildCommentPrompt(task, provider)
 	}
@@ -39,6 +42,19 @@ func BuildPrompt(task Task, provider string) string {
 	}
 	fmt.Fprintf(&b, "Start by running `multica issue get %s --output json` to understand your task, then complete it.\n", task.IssueID)
 	fmt.Fprintf(&b, "For comment history, follow the rule in your runtime workflow file (assignment-triggered tasks treat the read as mandatory). Start with `multica issue comment list %s --recent 10 --output json` to read the 10 most recently active threads, then page older threads via the stderr `Next thread cursor: ...` line and the matching `--before` / `--before-id` until you have enough history. Resolved threads come back folded — `--full` to expand. `--since <RFC3339>` is still available for incremental polling and may combine with `--recent`.\n", task.IssueID)
+	return b.String()
+}
+
+// buildIssueInteractionPrompt constructs one turn in the issue-scoped
+// interactive console. The provider session is resumed by the daemon, so the
+// prompt contains only the new instruction plus a stable issue anchor instead
+// of replaying the full issue description on every turn.
+func buildIssueInteractionPrompt(task Task) string {
+	var b strings.Builder
+	b.WriteString("You are in an interactive coding session for a Multica issue.\n\n")
+	fmt.Fprintf(&b, "Issue ID: %s\n\n", task.IssueID)
+	b.WriteString("Treat the following as the user's next instruction in the same ongoing issue session. Continue from prior work when context is available. You may inspect or modify the repository and use Multica CLI commands as needed. Respond directly in the interactive console; do not post an issue comment unless the user explicitly asks you to.\n\n")
+	fmt.Fprintf(&b, "User instruction:\n%s\n", task.InteractionPrompt)
 	return b.String()
 }
 

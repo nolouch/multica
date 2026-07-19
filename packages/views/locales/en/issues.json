@@ -376,6 +376,30 @@
     "stop_tooltip": "Stop agent",
     "cancel_failed": "Failed to cancel task"
   },
+  "interaction": {
+    "open": "Open interactive mode",
+    "title": "Interactive mode",
+    "description": "{{issue}} · {{agent}} · continues this issue's existing session",
+    "empty": "Start an interactive turn with this agent.",
+    "continuity_hint": "Each message resumes the same issue and agent session, including its repository context and prior work.",
+    "placeholder": "Give {{agent}} an instruction...",
+    "send": "Send",
+    "input_hint": "Enter to send · Shift+Enter for a new line · messages sent while the agent works are queued",
+    "stop": "Stop",
+    "queued_hint": "This turn will start after the current run finishes.",
+    "no_output": "Completed without text output.",
+    "send_failed": "Failed to send instruction",
+    "blocked": "You don't have permission to use this agent",
+    "status": {
+      "queued": "Queued",
+      "dispatched": "Starting",
+      "waiting_local_directory": "Waiting for local directory",
+      "running": "Working",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
+  },
   "execution_log": {
     "section": "Execution log",
     "show_past": "Show past runs ({{count}})",
@@ -394,6 +418,7 @@
     "trigger_retry_prefix": "Retry · ",
     "trigger_autopilot": "Autopilot run",
     "trigger_comment": "Comment trigger",
+    "trigger_interaction_prefix": "Interactive: ",
     "trigger_initial": "Initial run",
     "trigger_handoff_prefix": "Handoff: ",
     "included_comments_one": "Includes {{count}} comment",

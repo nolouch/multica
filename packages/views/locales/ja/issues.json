@@ -359,6 +359,30 @@
     "stop_tooltip": "エージェントを停止",
     "cancel_failed": "タスクをキャンセルできませんでした"
   },
+  "interaction": {
+    "open": "対話モードを開く",
+    "title": "対話モード",
+    "description": "{{issue}} · {{agent}} · このイシューの既存セッションを継続します",
+    "empty": "このエージェントとの最初の対話を開始します。",
+    "continuity_hint": "各メッセージは同じイシューとエージェントのセッションを再開し、リポジトリのコンテキストと以前の作業を引き継ぎます。",
+    "placeholder": "{{agent}} への指示を入力...",
+    "send": "送信",
+    "input_hint": "Enter で送信 · Shift+Enter で改行 · 作業中に送信したメッセージは待機列に入ります",
+    "stop": "停止",
+    "queued_hint": "現在の実行が完了すると、このターンが開始されます。",
+    "no_output": "テキスト出力なしで完了しました。",
+    "send_failed": "指示を送信できませんでした",
+    "blocked": "このエージェントを使用する権限がありません",
+    "status": {
+      "queued": "待機中",
+      "dispatched": "開始中",
+      "waiting_local_directory": "ローカルディレクトリ待機中",
+      "running": "作業中",
+      "completed": "完了",
+      "failed": "失敗",
+      "cancelled": "キャンセル済み"
+    }
+  },
   "execution_log": {
     "section": "実行ログ",
     "show_past": "過去の実行を表示 ({{count}})",
@@ -377,6 +401,7 @@
     "trigger_retry_prefix": "再試行 · ",
     "trigger_autopilot": "オートパイロット実行",
     "trigger_comment": "コメントトリガー",
+    "trigger_interaction_prefix": "対話：",
     "trigger_initial": "初回実行",
     "trigger_handoff_prefix": "引き継ぎ：",
     "included_comments_other": "{{count}} 件のコメントを含む",

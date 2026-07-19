@@ -359,6 +359,30 @@
     "stop_tooltip": "에이전트 중지",
     "cancel_failed": "작업을 취소하지 못했습니다"
   },
+  "interaction": {
+    "open": "대화형 모드 열기",
+    "title": "대화형 모드",
+    "description": "{{issue}} · {{agent}} · 이 이슈의 기존 세션을 계속합니다",
+    "empty": "이 에이전트와 첫 대화를 시작하세요.",
+    "continuity_hint": "각 메시지는 같은 이슈와 에이전트 세션을 재개하며 저장소 컨텍스트와 이전 작업을 이어갑니다.",
+    "placeholder": "{{agent}}에게 지시 입력...",
+    "send": "보내기",
+    "input_hint": "Enter로 보내기 · Shift+Enter로 줄 바꿈 · 작업 중 보낸 메시지는 대기열에 추가됩니다",
+    "stop": "중지",
+    "queued_hint": "현재 실행이 끝나면 이 턴이 시작됩니다.",
+    "no_output": "텍스트 출력 없이 완료되었습니다.",
+    "send_failed": "지시를 보내지 못했습니다",
+    "blocked": "이 에이전트를 사용할 권한이 없습니다",
+    "status": {
+      "queued": "대기 중",
+      "dispatched": "시작 중",
+      "waiting_local_directory": "로컬 디렉터리 대기 중",
+      "running": "작업 중",
+      "completed": "완료됨",
+      "failed": "실패함",
+      "cancelled": "취소됨"
+    }
+  },
   "execution_log": {
     "section": "실행 로그",
     "show_past": "이전 실행 보기 ({{count}})",
@@ -377,6 +401,7 @@
     "trigger_retry_prefix": "다시 시도 · ",
     "trigger_autopilot": "오토파일럿 실행",
     "trigger_comment": "댓글 트리거",
+    "trigger_interaction_prefix": "대화: ",
     "trigger_initial": "초기 실행",
     "trigger_handoff_prefix": "인계: ",
     "included_comments_other": "댓글 {{count}}개 포함",

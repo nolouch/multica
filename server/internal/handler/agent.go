@@ -336,6 +336,7 @@ type AgentTaskResponse struct {
 	AutopilotTriggerPayload  json.RawMessage        `json:"autopilot_trigger_payload,omitempty"`   // optional trigger payload for webhook/api runs
 	QuickCreatePrompt        string                 `json:"quick_create_prompt,omitempty"`         // user's natural-language input for quick-create tasks
 	QuickCreateAttachmentIDs []string               `json:"quick_create_attachment_ids,omitempty"` // attachment ids uploaded in the quick-create prompt and bound on issue create
+	InteractionPrompt        string                 `json:"interaction_prompt,omitempty"`          // user instruction sent from an issue's interactive agent console
 	HandoffNote              string                 `json:"handoff_note,omitempty"`                // assignment handoff instruction; rendered into the run's opening prompt + issue_context.md (omitempty so old daemons ignore it)
 	SquadID                  string                 `json:"squad_id,omitempty"`                    // for quick-create tasks where the picker was a squad; Agent is still the resolved leader
 	SquadName                string                 `json:"squad_name,omitempty"`                  // display name for the picker squad
@@ -366,7 +367,7 @@ type AgentTaskResponse struct {
 	InitiatorID    string `json:"initiator_id,omitempty"`    // user UUID (member) or agent UUID
 	InitiatorName  string `json:"initiator_name,omitempty"`  // display name of the initiator
 	InitiatorEmail string `json:"initiator_email,omitempty"` // member email; empty for agent initiators
-	Kind           string `json:"kind"`                      // discriminator: "comment" | "autopilot" | "chat" | "quick_create" | "direct" — used by the activity row to label tasks that have no linked issue
+	Kind           string `json:"kind"`                      // discriminator: "comment" | "autopilot" | "chat" | "quick_create" | "interaction" | "direct"
 	// Attribution is the resolved accountable-human provenance for this run
 	// (MUL-4302 §9): the source label + precise flag, the initiator (accountable)
 	// and originator refs, the evidence pointer, and lineage. Always present (the
@@ -595,6 +596,10 @@ func taskToResponse(t db.AgentTaskQueue, workspaceID string) AgentTaskResponse {
 	if t.HandoffNote.Valid {
 		handoffNote = t.HandoffNote.String
 	}
+	interactionPrompt := ""
+	if interaction, ok := service.ParseIssueInteractionContext(t); ok {
+		interactionPrompt = interaction.Prompt
+	}
 	return AgentTaskResponse{
 		ID:                  uuidToString(t.ID),
 		AgentID:             uuidToString(t.AgentID),
@@ -618,6 +623,7 @@ func taskToResponse(t db.AgentTaskQueue, workspaceID string) AgentTaskResponse {
 		CoalescedCommentIDs: uuidsToStrings(t.CoalescedCommentIds),
 		DeliveredCommentIDs: uuidStringsOrEmpty(t.DeliveredCommentIds),
 		TriggerSummary:      textToPtr(t.TriggerSummary),
+		InteractionPrompt:   interactionPrompt,
 		HandoffNote:         handoffNote,
 		WorkDir:             workDir,
 		RelativeWorkDir:     relativeWorkDir(workDir, workspaceID, uuidToString(t.ID)),
@@ -747,6 +753,9 @@ func computeTaskKind(t db.AgentTaskQueue) string {
 	}
 	if uuidToString(t.IssueID) == "" {
 		return "quick_create"
+	}
+	if _, ok := service.ParseIssueInteractionContext(t); ok {
+		return "interaction"
 	}
 	if uuidToString(t.TriggerCommentID) != "" {
 		return "comment"

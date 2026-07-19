@@ -6,7 +6,7 @@ package execenv
 // flag that once gated it against a legacy verbose brief was retired in
 // MUL-4297, so this is now the only brief).
 //
-// Five kinds, mutually exclusive in practice. classifyTask documents the
+// Six kinds, mutually exclusive in practice. classifyTask documents the
 // tiebreak rule that applies if a future caller accidentally violates the
 // mutex.
 type taskKind int
@@ -25,13 +25,17 @@ const (
 	kindQuickCreate
 	// kindChat: interactive chat session, no issue.
 	kindChat
+	// kindInteraction: an issue-scoped interactive console turn. It keeps
+	// issue/repository context but delivers the answer to the console rather
+	// than requiring an issue comment or status transition.
+	kindInteraction
 )
 
 // classifyTask maps a TaskContextForEnv to the single taskKind the slim
 // brief should be assembled for. Precedence (documented for the tiebreak
 // case, although the daemon never sets two specific-kind flags at once):
-// chat → quick-create → autopilot run-only → comment-triggered →
-// assignment-triggered.
+// chat → quick-create → autopilot run-only → issue interaction →
+// comment-triggered → assignment-triggered.
 func classifyTask(ctx TaskContextForEnv) taskKind {
 	switch {
 	case ctx.ChatSessionID != "":
@@ -40,6 +44,8 @@ func classifyTask(ctx TaskContextForEnv) taskKind {
 		return kindQuickCreate
 	case ctx.AutopilotRunID != "":
 		return kindAutopilotRunOnly
+	case ctx.InteractionPrompt != "":
+		return kindInteraction
 	case ctx.TriggerCommentID != "":
 		return kindCommentTriggered
 	default:
@@ -63,7 +69,7 @@ func classifyTask(ctx TaskContextForEnv) taskKind {
 // dispatch them otherwise), and the other three kinds never do.
 func (k taskKind) hasIssueContext() bool {
 	switch k {
-	case kindCommentTriggered, kindAssignmentTriggered:
+	case kindCommentTriggered, kindAssignmentTriggered, kindInteraction:
 		return true
 	default:
 		return false

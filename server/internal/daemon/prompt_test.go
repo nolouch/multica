@@ -5,6 +5,29 @@ import (
 	"testing"
 )
 
+func TestBuildPromptIssueInteraction(t *testing.T) {
+	task := Task{
+		IssueID:           "issue-123",
+		InteractionPrompt: "Run the focused tests and fix the failure.",
+	}
+	out := BuildPrompt(task, "codex")
+
+	mustContain := []string{
+		"issue-123",
+		"Run the focused tests and fix the failure.",
+		"same ongoing issue session",
+		"Respond directly in the interactive console",
+	}
+	for _, s := range mustContain {
+		if !strings.Contains(out, s) {
+			t.Errorf("buildIssueInteractionPrompt output missing %q\n--- output ---\n%s", s, out)
+		}
+	}
+	if strings.Contains(out, "post a concise issue comment") {
+		t.Errorf("interactive turn must not inherit the normal issue-comment completion contract, got:\n%s", out)
+	}
+}
+
 // TestBuildQuickCreatePromptRules locks in the rules that govern how the
 // quick-create agent is allowed to translate raw user input into the issue
 // description body. Each substring corresponds to a concrete failure mode

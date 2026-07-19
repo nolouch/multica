@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestClassifyTask pins the precedence rule on classifyTask. All five
+// TestClassifyTask pins the precedence rule on classifyTask. All six
 // kinds plus tiebreak cases for safety.
 func TestClassifyTask(t *testing.T) {
 	t.Parallel()
@@ -15,6 +15,7 @@ func TestClassifyTask(t *testing.T) {
 		want taskKind
 	}{
 		{"chat", TaskContextForEnv{ChatSessionID: "c"}, kindChat},
+		{"interaction", TaskContextForEnv{IssueID: "i", InteractionPrompt: "continue"}, kindInteraction},
 		{"quick-create", TaskContextForEnv{QuickCreatePrompt: "p"}, kindQuickCreate},
 		{"autopilot", TaskContextForEnv{AutopilotRunID: "r"}, kindAutopilotRunOnly},
 		{"comment-triggered", TaskContextForEnv{IssueID: "i", TriggerCommentID: "c"}, kindCommentTriggered},
@@ -23,6 +24,7 @@ func TestClassifyTask(t *testing.T) {
 		{"tiebreak-chat-vs-quick", TaskContextForEnv{ChatSessionID: "c", QuickCreatePrompt: "p"}, kindChat},
 		{"tiebreak-quick-vs-autopilot", TaskContextForEnv{QuickCreatePrompt: "p", AutopilotRunID: "r"}, kindQuickCreate},
 		{"tiebreak-autopilot-vs-comment", TaskContextForEnv{AutopilotRunID: "r", IssueID: "i", TriggerCommentID: "c"}, kindAutopilotRunOnly},
+		{"tiebreak-interaction-vs-comment", TaskContextForEnv{IssueID: "i", InteractionPrompt: "continue", TriggerCommentID: "c"}, kindInteraction},
 	}
 	for _, tc := range cases {
 		tc := tc
@@ -45,6 +47,7 @@ func TestTaskKindHasIssueContext(t *testing.T) {
 	}{
 		{kindCommentTriggered, true},
 		{kindAssignmentTriggered, true},
+		{kindInteraction, true},
 		{kindAutopilotRunOnly, false},
 		{kindQuickCreate, false},
 		{kindChat, false},
@@ -94,9 +97,10 @@ func TestBuildMetaSkillContentSlimKindMatrix(t *testing.T) {
 	allKinds := map[taskKind]bool{
 		kindCommentTriggered: true, kindAssignmentTriggered: true,
 		kindAutopilotRunOnly: true, kindQuickCreate: true, kindChat: true,
+		kindInteraction: true,
 	}
 	issueKinds := map[taskKind]bool{
-		kindCommentTriggered: true, kindAssignmentTriggered: true,
+		kindCommentTriggered: true, kindAssignmentTriggered: true, kindInteraction: true,
 	}
 	checks := []sectionCheck{
 		{"# Multica Agent Runtime", allKinds},
@@ -109,14 +113,14 @@ func TestBuildMetaSkillContentSlimKindMatrix(t *testing.T) {
 		{"## Comment Formatting", issueKinds},
 		{"## Repositories", map[taskKind]bool{
 			kindCommentTriggered: true, kindAssignmentTriggered: true,
-			kindAutopilotRunOnly: true, kindChat: true,
+			kindAutopilotRunOnly: true, kindChat: true, kindInteraction: true,
 		}},
 		{"## Issue Metadata", issueKinds},
 		{"## Instruction Precedence", map[taskKind]bool{kindAssignmentTriggered: true}},
 		{"## Sub-issue Creation", issueKinds},
 		{"## Skills", map[taskKind]bool{
 			kindCommentTriggered: true, kindAssignmentTriggered: true,
-			kindAutopilotRunOnly: true, kindChat: true,
+			kindAutopilotRunOnly: true, kindChat: true, kindInteraction: true,
 		}},
 		{"## Mentions", issueKinds},
 		{"## Attachments", issueKinds},
@@ -133,6 +137,8 @@ func TestBuildMetaSkillContentSlimKindMatrix(t *testing.T) {
 			AgentName: "Eve", AgentID: "eve-1", Repos: baseRepo, AgentSkills: baseSkill},
 		kindAssignmentTriggered: {IssueID: "i-1", AgentName: "Eve", AgentID: "eve-1",
 			Repos: baseRepo, AgentSkills: baseSkill},
+		kindInteraction: {IssueID: "i-1", InteractionPrompt: "continue",
+			AgentName: "Eve", AgentID: "eve-1", Repos: baseRepo, AgentSkills: baseSkill},
 	}
 
 	for kind, ctx := range fixtures {
@@ -148,6 +154,34 @@ func TestBuildMetaSkillContentSlimKindMatrix(t *testing.T) {
 			if !want && present {
 				t.Errorf("kind=%d: heading %q should NOT be in slim brief (matrix gating regression)", kind, c.heading)
 			}
+		}
+	}
+}
+
+func TestInteractionBriefDeliversToConsoleWithoutAssignmentSideEffects(t *testing.T) {
+	t.Parallel()
+	out := buildMetaSkillContent("codex", TaskContextForEnv{
+		IssueID:           "issue-1",
+		InteractionPrompt: "run the focused test",
+	})
+
+	for _, want := range []string{
+		"interactive turn in an ongoing issue session",
+		"delivered directly to the interactive console",
+		"Do not automatically repeat the assignment workflow",
+		"Do not post an issue comment or change issue status",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("interaction brief missing %q\n---\n%s", want, out)
+		}
+	}
+	for _, banned := range []string{
+		"Post your final results as a comment — this step is mandatory",
+		"Final results MUST be delivered via `multica issue comment add`",
+		"When done, run `multica issue status issue-1 in_review`",
+	} {
+		if strings.Contains(out, banned) {
+			t.Errorf("interaction brief contains assignment-only instruction %q\n---\n%s", banned, out)
 		}
 	}
 }

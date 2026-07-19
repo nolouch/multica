@@ -1061,6 +1061,65 @@ func (s *TaskService) EnqueueTaskForMention(ctx context.Context, issue db.Issue,
 	return s.enqueueMentionTask(ctx, issue, agentID, triggerCommentID, false, pgtype.UUID{}, false, "", pgtype.UUID{}, pgtype.UUID{})
 }
 
+// IssueInteractionContext is stored in agent_task_queue.context for turns sent
+// from the issue interaction console. Keeping it on the task makes each queued
+// turn immutable while the normal (issue, agent) resume lookup preserves the
+// provider-native conversation across turns.
+type IssueInteractionContext struct {
+	Type   string `json:"type"`
+	Prompt string `json:"prompt"`
+}
+
+const IssueInteractionContextType = "issue_interaction"
+
+// ParseIssueInteractionContext returns the interactive prompt carried by an
+// issue-bound task. It deliberately rejects non-issue tasks so a malformed
+// quick-create/chat context can never be presented as an issue console turn.
+func ParseIssueInteractionContext(task db.AgentTaskQueue) (IssueInteractionContext, bool) {
+	if !task.IssueID.Valid || len(task.Context) == 0 {
+		return IssueInteractionContext{}, false
+	}
+	var interaction IssueInteractionContext
+	if err := json.Unmarshal(task.Context, &interaction); err != nil ||
+		interaction.Type != IssueInteractionContextType ||
+		strings.TrimSpace(interaction.Prompt) == "" {
+		return IssueInteractionContext{}, false
+	}
+	return interaction, true
+}
+
+// EnqueueIssueInteractionTask creates one queued console turn for an explicit
+// agent on an issue. It intentionally keeps force_fresh_session=false: the
+// daemon resumes the existing (issue, agent) thread and workdir, which is the
+// defining continuity contract of interaction mode.
+func (s *TaskService) EnqueueIssueInteractionTask(ctx context.Context, issue db.Issue, agentID pgtype.UUID, prompt string, actorUserID pgtype.UUID) (db.AgentTaskQueue, error) {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return db.AgentTaskQueue{}, fmt.Errorf("prompt is required")
+	}
+	contextJSON, err := json.Marshal(IssueInteractionContext{
+		Type:   IssueInteractionContextType,
+		Prompt: prompt,
+	})
+	if err != nil {
+		return db.AgentTaskQueue{}, fmt.Errorf("marshal issue interaction context: %w", err)
+	}
+	return s.enqueueMentionTaskWithCommentPlan(
+		ctx,
+		issue,
+		agentID,
+		pgtype.UUID{},
+		nil,
+		false,
+		pgtype.UUID{},
+		false,
+		"",
+		actorUserID,
+		pgtype.UUID{},
+		contextJSON,
+	)
+}
+
 // EnqueueTaskForThreadParent creates a queued task for the agent who authored
 // the direct parent comment a member replied to.
 func (s *TaskService) EnqueueTaskForThreadParent(ctx context.Context, issue db.Issue, agentID pgtype.UUID, triggerCommentID pgtype.UUID) (db.AgentTaskQueue, error) {
@@ -1092,10 +1151,10 @@ func (s *TaskService) EnqueueTaskForSquadLeaderWithHandoff(ctx context.Context, 
 }
 
 func (s *TaskService) enqueueMentionTask(ctx context.Context, issue db.Issue, agentID pgtype.UUID, triggerCommentID pgtype.UUID, isLeader bool, squadID pgtype.UUID, forceFreshSession bool, handoffNote string, actorUserID pgtype.UUID, rerunOfTaskID pgtype.UUID) (db.AgentTaskQueue, error) {
-	return s.enqueueMentionTaskWithCommentPlan(ctx, issue, agentID, triggerCommentID, nil, isLeader, squadID, forceFreshSession, handoffNote, actorUserID, rerunOfTaskID)
+	return s.enqueueMentionTaskWithCommentPlan(ctx, issue, agentID, triggerCommentID, nil, isLeader, squadID, forceFreshSession, handoffNote, actorUserID, rerunOfTaskID, nil)
 }
 
-func (s *TaskService) enqueueMentionTaskWithCommentPlan(ctx context.Context, issue db.Issue, agentID pgtype.UUID, triggerCommentID pgtype.UUID, coalescedCommentIDs []pgtype.UUID, isLeader bool, squadID pgtype.UUID, forceFreshSession bool, handoffNote string, actorUserID pgtype.UUID, rerunOfTaskID pgtype.UUID) (db.AgentTaskQueue, error) {
+func (s *TaskService) enqueueMentionTaskWithCommentPlan(ctx context.Context, issue db.Issue, agentID pgtype.UUID, triggerCommentID pgtype.UUID, coalescedCommentIDs []pgtype.UUID, isLeader bool, squadID pgtype.UUID, forceFreshSession bool, handoffNote string, actorUserID pgtype.UUID, rerunOfTaskID pgtype.UUID, taskContext json.RawMessage) (db.AgentTaskQueue, error) {
 	agent, err := s.Queries.GetAgent(ctx, agentID)
 	if err != nil {
 		slog.Error("mention task enqueue failed: agent not found", "issue_id", util.UUIDToString(issue.ID), "agent_id", util.UUIDToString(agentID), "error", err)
@@ -1137,6 +1196,7 @@ func (s *TaskService) enqueueMentionTaskWithCommentPlan(ctx context.Context, iss
 		ForceFreshSession:    pgtype.Bool{Bool: forceFreshSession, Valid: forceFreshSession},
 		HandoffNote:          pgtype.Text{String: handoffNote, Valid: handoffNote != ""},
 		SquadID:              squadID,
+		TaskContext:          taskContext,
 		OriginatorUserID:     originatorUserID,
 		AccountableUserID:    attr.AccountableUserID,
 		RuleVersionID:        attr.RuleVersionID,
@@ -3377,7 +3437,7 @@ func (s *TaskService) enqueueRerunTask(ctx context.Context, issue db.Issue, agen
 		util.UUIDToString(issue.AssigneeID) == util.UUIDToString(agentID) {
 		return s.enqueueIssueTaskWithCommentPlan(ctx, issue, triggerCommentID, coalescedCommentIDs, true, "", actorUserID, rerunOfTaskID)
 	}
-	return s.enqueueMentionTaskWithCommentPlan(ctx, issue, agentID, triggerCommentID, coalescedCommentIDs, isLeader, squadID, true, "", actorUserID, rerunOfTaskID)
+	return s.enqueueMentionTaskWithCommentPlan(ctx, issue, agentID, triggerCommentID, coalescedCommentIDs, isLeader, squadID, true, "", actorUserID, rerunOfTaskID, nil)
 }
 
 // HandleFailedTasks runs the post-failure side effects for a batch of

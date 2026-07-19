@@ -65,6 +65,7 @@ import { ThreadMinimap, type ThreadMinimapThread } from "./thread-minimap";
 import { collectThreadReplies, deriveThreadResolution } from "./thread-utils";
 import { IssueAgentHeaderChip } from "./issue-agent-header-chip";
 import { ExecutionLogSection } from "./execution-log-section";
+import { IssueInteractionConsole } from "./issue-interaction-console";
 import { PullRequestList } from "./pull-request-list";
 import { useGitHubSettings } from "@multica/core/github";
 import { useQuery } from "@tanstack/react-query";
@@ -1542,6 +1543,11 @@ export function IssueDetail({ issueId, onDelete, onDone, defaultSidebarOpen = tr
     );
   }
 
+  const assignedAgent =
+    issue.assignee_type === "agent"
+      ? agents.find((agent) => agent.id === issue.assignee_id)
+      : undefined;
+
   const sidebarContent = (
     <div className="space-y-5">
       {/* Properties */}
@@ -1560,7 +1566,16 @@ export function IssueDetail({ issueId, onDelete, onDone, defaultSidebarOpen = tr
             <StatusPicker status={issue.status} onUpdate={handleUpdateField} align="start" />
           </PropRow>
           <PropRow label={t(($) => $.detail.prop_assignee)}>
-            <AssigneePicker assigneeType={issue.assignee_type} assigneeId={issue.assignee_id} onUpdate={handleUpdateField} align="start" />
+            <div className="flex min-w-0 items-center gap-1">
+              <AssigneePicker assigneeType={issue.assignee_type} assigneeId={issue.assignee_id} onUpdate={handleUpdateField} align="start" />
+              {assignedAgent && (
+                <IssueInteractionConsole
+                  issueId={id}
+                  issueIdentifier={issue.identifier}
+                  agent={assignedAgent}
+                />
+              )}
+            </div>
           </PropRow>
           <PropRow label={t(($) => $.detail.prop_project)}>
             <ProjectPicker

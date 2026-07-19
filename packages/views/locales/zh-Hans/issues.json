@@ -359,6 +359,30 @@
     "stop_tooltip": "停止智能体",
     "cancel_failed": "取消 task 失败"
   },
+  "interaction": {
+    "open": "进入交互模式",
+    "title": "交互模式",
+    "description": "{{issue}} · {{agent}} · 延续该 issue 的现有 session",
+    "empty": "向这个智能体发送第一条交互指令。",
+    "continuity_hint": "每条消息都会继续同一个 issue + agent session，并保留仓库上下文和之前的工作。",
+    "placeholder": "向 {{agent}} 输入指令...",
+    "send": "发送",
+    "input_hint": "Enter 发送 · Shift+Enter 换行 · 智能体工作时发送的消息会进入队列",
+    "stop": "停止",
+    "queued_hint": "当前运行结束后会自动开始这一轮。",
+    "no_output": "已完成，没有文本输出。",
+    "send_failed": "发送指令失败",
+    "blocked": "你没有该智能体的使用权限",
+    "status": {
+      "queued": "排队中",
+      "dispatched": "启动中",
+      "waiting_local_directory": "等待本地目录释放",
+      "running": "处理中",
+      "completed": "已完成",
+      "failed": "失败",
+      "cancelled": "已取消"
+    }
+  },
   "execution_log": {
     "section": "执行日志",
     "show_past": "显示历史运行（{{count}}）",
@@ -377,6 +401,7 @@
     "trigger_retry_prefix": "重试 · ",
     "trigger_autopilot": "自动化运行",
     "trigger_comment": "评论触发",
+    "trigger_interaction_prefix": "交互：",
     "trigger_initial": "首次运行",
     "trigger_handoff_prefix": "交接：",
     "included_comments_other": "包含 {{count}} 条评论",

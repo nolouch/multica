@@ -157,6 +157,7 @@ import { createRequestId } from "../utils";
 import { getCurrentSlug } from "../platform/workspace-storage";
 import { parseWithFallback } from "./schema";
 import {
+  AgentTaskSchema,
   AgentTaskListSchema,
   AgentTemplateSchema,
   AgentTemplateSummaryListSchema,
@@ -1565,6 +1566,29 @@ export class ApiClient {
     const raw = await this.fetch<unknown>(`/api/issues/${issueId}/task-runs`);
     return parseWithFallback<AgentTask[]>(raw, AgentTaskListSchema, [], {
       endpoint: "GET /api/issues/:id/task-runs",
+    });
+  }
+
+  async startIssueInteraction(issueId: string, agentId: string, prompt: string): Promise<AgentTask> {
+    const raw = await this.fetch<unknown>(`/api/issues/${issueId}/interactions`, {
+      method: "POST",
+      body: JSON.stringify({ agent_id: agentId, prompt }),
+    });
+    return parseWithFallback<AgentTask>(raw, AgentTaskSchema, {
+      id: "",
+      agent_id: agentId,
+      runtime_id: "",
+      issue_id: issueId,
+      status: "queued",
+      priority: 0,
+      dispatched_at: null,
+      started_at: null,
+      completed_at: null,
+      result: null,
+      error: null,
+      created_at: "",
+    }, {
+      endpoint: "POST /api/issues/:id/interactions",
     });
   }
 

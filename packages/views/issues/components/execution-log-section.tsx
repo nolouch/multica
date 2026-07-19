@@ -224,6 +224,9 @@ function useTriggerText(task: AgentTask): string {
   }
   if (task.autopilot_run_id) return t(($) => $.execution_log.trigger_autopilot);
   if (task.trigger_comment_id) return t(($) => $.execution_log.trigger_comment);
+  if (task.interaction_prompt) {
+    return t(($) => $.execution_log.trigger_interaction_prefix) + task.interaction_prompt;
+  }
   // Assignment-triggered run that carried a handoff note: show the note inline
   // (truncated by TriggerText) the way comment triggers show their text, so the
   // row reads as the handoff instead of the generic "initial run".
