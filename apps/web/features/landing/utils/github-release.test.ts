@@ -46,6 +46,7 @@ function mockFetchWithReleases(releases: unknown[]) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("fetchLatestRelease", () => {
@@ -145,5 +146,55 @@ describe("fetchLatestRelease", () => {
     const result = await fetchLatestRelease();
     expect(result.version).toBeNull();
     expect(result.assets).toEqual({});
+  });
+
+  it("overrides Apple Silicon assets for a self-hosted deployment", async () => {
+    mockFetchWithReleases([
+      releasePayload({
+        tag: "v0.2.14",
+        publishedMinutesAgo: 120,
+        asset: SAMPLE_LATEST_ASSET,
+      }),
+    ]);
+    vi.stubEnv(
+      "MULTICA_DESKTOP_MAC_ARM64_DMG_URL",
+      "https://self-hosted.test/downloads/multica-custom.dmg",
+    );
+    vi.stubEnv(
+      "MULTICA_DESKTOP_MAC_ARM64_ZIP_URL",
+      "https://self-hosted.test/downloads/multica-custom.zip",
+    );
+    vi.stubEnv("MULTICA_DESKTOP_DOWNLOAD_VERSION", "custom-2026.07.18");
+
+    const result = await fetchLatestRelease();
+
+    expect(result.version).toBe("custom-2026.07.18");
+    expect(result.assets.macArm64Dmg).toBe(
+      "https://self-hosted.test/downloads/multica-custom.dmg",
+    );
+    expect(result.assets.macArm64Zip).toBe(
+      "https://self-hosted.test/downloads/multica-custom.zip",
+    );
+  });
+
+  it("keeps self-hosted assets available when GitHub is unavailable", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 })),
+    );
+    vi.stubEnv(
+      "MULTICA_DESKTOP_MAC_ARM64_DMG_URL",
+      "/downloads/multica-custom.dmg",
+    );
+    vi.stubEnv("MULTICA_DESKTOP_DOWNLOAD_VERSION", "custom-local");
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const result = await fetchLatestRelease();
+
+    expect(result.version).toBe("custom-local");
+    expect(result.assets.macArm64Dmg).toBe(
+      "/downloads/multica-custom.dmg",
+    );
+    warnSpy.mockRestore();
   });
 });

@@ -85,16 +85,40 @@ export async function fetchLatestRelease(): Promise<LatestRelease> {
     const chosen =
       previous && isWithinFreshWindow(latest) ? previous : latest;
 
-    return {
+    return applySelfHostedOverrides({
       version: chosen.tag_name ?? null,
       publishedAt: chosen.published_at ?? null,
       htmlUrl: chosen.html_url ?? null,
       assets: parseReleaseAssets(chosen.assets ?? []),
-    };
+    });
   } catch (err) {
     console.warn("[download] fetchLatestRelease failed:", err);
-    return emptyRelease();
+    return applySelfHostedOverrides(emptyRelease());
   }
+}
+
+/**
+ * Self-hosted deployments may publish a locally built macOS package without
+ * maintaining a separate GitHub Releases feed. These server-only environment
+ * variables replace the Apple Silicon links while leaving official assets for
+ * platforms the deployment has not built itself.
+ */
+function applySelfHostedOverrides(release: LatestRelease): LatestRelease {
+  const macArm64Dmg = process.env.MULTICA_DESKTOP_MAC_ARM64_DMG_URL?.trim();
+  const macArm64Zip = process.env.MULTICA_DESKTOP_MAC_ARM64_ZIP_URL?.trim();
+  const version = process.env.MULTICA_DESKTOP_DOWNLOAD_VERSION?.trim();
+
+  if (!macArm64Dmg && !macArm64Zip && !version) return release;
+
+  return {
+    ...release,
+    version: version || release.version,
+    assets: {
+      ...release.assets,
+      ...(macArm64Dmg ? { macArm64Dmg } : {}),
+      ...(macArm64Zip ? { macArm64Zip } : {}),
+    },
+  };
 }
 
 function isWithinFreshWindow(release: GitHubReleasePayload): boolean {
