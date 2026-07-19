@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-custome
 out
 .DS_Store
 .eslintcache

@@ -107,6 +107,21 @@ if (process.platform !== "win32") {
 
 const PROTOCOL = "multica";
 
+// Local/custom distributions can override the packaged identity without
+// changing the official release defaults. Keeping this in VITE_* variables
+// makes the values available when electron-vite bundles the main process.
+const desktopBuildEnv = import.meta.env as ImportMetaEnv & {
+  readonly VITE_DESKTOP_PRODUCT_NAME?: string;
+  readonly VITE_DESKTOP_APP_ID?: string;
+  readonly VITE_DESKTOP_CUSTOM_BUILD?: string;
+};
+const PACKAGED_APP_NAME =
+  desktopBuildEnv.VITE_DESKTOP_PRODUCT_NAME?.trim() || "Multica";
+const PACKAGED_APP_ID =
+  desktopBuildEnv.VITE_DESKTOP_APP_ID?.trim() || "ai.multica.desktop";
+const IS_CUSTOM_BUILD =
+  desktopBuildEnv.VITE_DESKTOP_CUSTOM_BUILD === "true";
+
 // Where the main process parks a freeze/crash breadcrumb until the next
 // renderer boot flushes it to telemetry. Lives in userData so it survives a
 // force-quit. Resolved lazily — app.getPath is only valid after `ready`.
@@ -521,7 +536,10 @@ if (is.dev) {
   // to "Multica", but anchoring it here makes WM_CLASS ↔ StartupWMClass
   // (declared in electron-builder.yml) survive a regression in
   // productName / the build pipeline. Must run before requestSingleInstanceLock().
-  app.setName("Multica");
+  app.setName(PACKAGED_APP_NAME);
+  if (IS_CUSTOM_BUILD) {
+    app.setPath("userData", join(app.getPath("appData"), PACKAGED_APP_NAME));
+  }
 }
 
 // --- Protocol registration -----------------------------------------------
@@ -588,7 +606,7 @@ if (!gotTheLock) {
     });
 
     electronApp.setAppUserModelId(
-      is.dev ? "ai.multica.desktop.dev" : "ai.multica.desktop",
+      is.dev ? "ai.multica.desktop.dev" : PACKAGED_APP_ID,
     );
 
     // macOS: replace the default Electron dock icon with the bundled logo
@@ -780,7 +798,9 @@ if (!gotTheLock) {
     desktopInitialized = true;
     createWindow();
 
-    setupAutoUpdater(() => mainWindow);
+    // A custom build has no compatible artifact in the official update feed;
+    // checking it would replace the custom app with a stock Multica release.
+    if (!IS_CUSTOM_BUILD) setupAutoUpdater(() => mainWindow);
     setupDaemonManager(() => mainWindow);
     setupLocalDirectory(() => mainWindow);
 

@@ -1,0 +1,17 @@
+extends: electron-builder.yml
+appId: ai.multica.desktop.custome
+productName: multica-custome
+directories:
+  output: dist-custome
+mac:
+  artifactName: multica-custome-${version}-mac-${arch}.${ext}
+dmg:
+  artifactName: multica-custome-${version}-mac-${arch}.${ext}
+linux:
+  executableName: multica-custome
+  desktop:
+    entry:
+      StartupWMClass: multica-custome
+  artifactName: multica-custome-${version}-linux-${arch}.${ext}
+win:
+  artifactName: multica-custome-${version}-windows-${arch}.${ext}
